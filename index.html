@@ -192,6 +192,43 @@
     const threadEl = document.getElementById("debate-thread");
     const consensusCard = document.getElementById("consensus-card");
     const consensusEl = document.getElementById("consensus-text");
+    const HISTORY_STORAGE = "debat_ia_history_v1";
+const historySelect = document.createElement("select");
+historySelect.id = "history-select";
+historySelect.innerHTML = `<option value="">Historique des débats...</option>`;
+consensusCard.parentNode.insertBefore(historySelect, consensusCard);
+
+function loadHistory() {
+  const items = JSON.parse(localStorage.getItem(HISTORY_STORAGE) || "[]");
+  historySelect.innerHTML =
+    `<option value="">Historique des débats (${items.length})</option>` +
+    items
+      .map(
+        (item, i) =>
+          `<option value="${i}">${new Date(item.date).toLocaleDateString("fr-FR")} — ${item.question.slice(0, 45)}</option>`
+      )
+      .join("");
+}
+
+function saveToHistory(question, consensus, threadHtml) {
+  const items = JSON.parse(localStorage.getItem(HISTORY_STORAGE) || "[]");
+  items.unshift({ date: Date.now(), question, consensus, threadHtml });
+  localStorage.setItem(HISTORY_STORAGE, JSON.stringify(items.slice(0, 15)));
+  loadHistory();
+}
+
+historySelect.onchange = () => {
+  const items = JSON.parse(localStorage.getItem(HISTORY_STORAGE) || "[]");
+  const item = items[Number(historySelect.value)];
+  if (!item) return;
+  promptInput.value = item.question;
+  threadEl.innerHTML = item.threadHtml;
+  threadCard.classList.remove("hidden");
+  consensusEl.textContent = item.consensus;
+  consensusCard.classList.remove("hidden");
+};
+
+loadHistory();
 
     apiKeyInput.value = localStorage.getItem(KEY_STORAGE) || "";
     modelSelect.value = localStorage.getItem(MODEL_STORAGE) || "gemini-2.5-flash";
@@ -324,7 +361,8 @@
           `Question : ${question}\n\nA1 : ${a1}\n\nCritique B : ${b1}\n\nA2 : ${a2}`
         );
         consensusEl.textContent = consensus;
-        consensusCard.classList.remove("hidden");
+        consensusCard.classList.remove("hidden"); saveToHistory(question, consensus, threadEl.innerHTML);
+        
         statusEl.textContent = "Débat terminé.";
       } catch (err) {
         addBubble("error", "ERREUR", err.message);
