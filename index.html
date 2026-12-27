@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b0d12" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Débat IA" />
+  <title>Débat IA — Double Vérification</title>
+  <link id="pwa-manifest" rel="manifest" href="" />
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --panel: #131722;
+      --panel-2: #191f2e;
+      --border: #262e42;
+      --text: #eef2f8;
+      --muted: #98a2b3;
+      --accent-a: #3b82f6;
+      --accent-b: #f59e0b;
+      --accent-c: #10b981;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(11, 13, 18, 0.9);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(135deg, var(--accent-a), var(--accent-c)); }
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary { background: var(--accent-a); border-color: var(--accent-a); color: #fff; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    main {
+      width: 100%;
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 16px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    @media (max-width: 600px) { .settings-grid { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    textarea { min-height: 86px; resize: vertical; }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+    .debate-box { display: flex; flex-direction: column; gap: 10px; }
+    .bubble {
+      border-radius: 12px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      white-space: pre-wrap;
+      line-height: 1.5;
+      font-size: 14px;
+    }
+    .bubble.a { border-left: 4px solid var(--accent-a); }
+    .bubble.b { border-left: 4px solid var(--accent-b); }
+    .bubble.c { border-left: 4px solid var(--accent-c); background: #0f1f1a; }
+    .bubble-head { font-size: 12px; font-weight: 700; margin-bottom: 6px; color: var(--muted); }
+    .error { color: #fecaca; background: #2a1215; border-color: #7f1d1d; }
+    .hidden { display: none; }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="dot"></span> Débat IA</div>
+    <div style="display:flex; gap:8px;">
+      <button id="toggle-settings" type="button">Clé API</button>
+      <button id="new-question" type="button">Nouvelle question</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="settings-panel" class="card hidden">
+      <strong>Configuration Gemini API</strong>
+      <div class="settings-grid">
+        <div>
+          <label for="api-key">Clé API Gemini (stockée localement)</label>
+          <input id="api-key" type="password" placeholder="AIza..." autocomplete="off" />
+        </div>
+        <div>
+          <label for="model-select">Modèle</label>
+          <select id="model-select">
+            <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+            <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+          </select>
+        </div>
+      </div>
+      <div class="row-actions">
+        <button id="save-key" class="primary" type="button">Enregistrer</button>
+        <span id="key-status" class="hint"></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <label for="prompt-input">Ta question à débattre</label>
+      <textarea id="prompt-input" placeholder="Ex. : Quel est le meilleur choix entre deux options, avec limites et faits vérifiés ?"></textarea>
+      <div class="row-actions">
+        <button id="run-debate" class="primary" type="button">Lancer le débat</button>
+        <button id="toggle-thread" type="button">Plier / Déplier le débat</button>
+        <button id="copy-consensus" type="button">Copier le consensus</button>
+      </div>
+      <div id="status" class="hint"></div>
+    </section>
+
+    <section id="consensus-card" class="card hidden">
+      <div class="bubble c">
+        <div class="bubble-head">CONSENSUS FINAL</div>
+        <div id="consensus-text"></div>
+      </div>
+    </section>
+
+    <section id="thread-card" class="card hidden">
+      <div class="debate-box" id="debate-thread"></div>
+    </section>
+  </main>
+
+  <script>
+    const manifest = {
+      name: "Débat IA",
+      short_name: "Débat IA",
+      start_url: ".",
+      display: "standalone",
+      background_color: "#0b0d12",
+      theme_color: "#0b0d12",
+      icons: [{
+        src: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="#131722"/><circle cx="48" cy="64" r="22" fill="#3b82f6"/><circle cx="80" cy="64" r="22" fill="#10b981" fill-opacity="0.85"/></svg>'),
+        sizes: "128x128",
+        type: "image/svg+xml"
+      }]
+    };
+    document.getElementById("pwa-manifest").href = "data:application/manifest+json," + encodeURIComponent(JSON.stringify(manifest));
+
+    const KEY_STORAGE = "debat_ia_gemini_key";
+    const MODEL_STORAGE = "debat_ia_gemini_model";
+    const apiKeyInput = document.getElementById("api-key");
+    const modelSelect = document.getElementById("model-select");
+    const settingsPanel = document.getElementById("settings-panel");
+    const keyStatus = document.getElementById("key-status");
+    const promptInput = document.getElementById("prompt-input");
+    const runBtn = document.getElementById("run-debate");
+    const statusEl = document.getElementById("status");
+    const threadCard = document.getElementById("thread-card");
+    const threadEl = document.getElementById("debate-thread");
+    const consensusCard = document.getElementById("consensus-card");
+    const consensusEl = document.getElementById("consensus-text");
+
+    apiKeyInput.value = localStorage.getItem(KEY_STORAGE) || "";
+    modelSelect.value = localStorage.getItem(MODEL_STORAGE) || "gemini-2.5-flash";
+    if (!apiKeyInput.value) settingsPanel.classList.remove("hidden");
+
+    document.getElementById("toggle-settings").onclick = () => settingsPanel.classList.toggle("hidden");
+    document.getElementById("save-key").onclick = () => {
+      localStorage.setItem(KEY_STORAGE, apiKeyInput.value.trim());
+      localStorage.setItem(MODEL_STORAGE, modelSelect.value);
+      keyStatus.textContent = "Enregistré sur cet appareil.";
+    };
+    document.getElementById("toggle-thread").onclick = () => threadCard.classList.toggle("hidden");
+    document.getElementById("new-question").onclick = () => {
+      promptInput.value = "";
+      threadEl.innerHTML = "";
+      consensusEl.textContent = "";
+      threadCard.classList.add("hidden");
+      consensusCard.classList.add("hidden");
+      statusEl.textContent = "";
+      promptInput.focus();
+    };
+    document.getElementById("copy-consensus").onclick = async () => {
+      if (!consensusEl.textContent.trim()) return;
+      await navigator.clipboard.writeText(consensusEl.textContent);
+      statusEl.textContent = "Consensus copié.";
+    };
+
+    function addBubble(cls, title, text) {
+      threadCard.classList.remove("hidden");
+      const div = document.createElement("div");
+      div.className = `bubble ${cls}`;
+      const head = document.createElement("div");
+      head.className = "bubble-head";
+      head.textContent = title;
+      const body = document.createElement("div");
+      body.textContent = text;
+      div.append(head, body);
+      threadEl.appendChild(div);
+      return body;
+    }
+
+    async function askGemini(apiKey, model, systemInstruction, prompt) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemInstruction }] },
+          contents: [{ role: "user", parts: [{ text: prompt }] }]
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || `Erreur HTTP ${res.status}`);
+      return (data.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("").trim();
+    }
+
+    runBtn.onclick = async () => {
+      const apiKey = (localStorage.getItem(KEY_STORAGE) || apiKeyInput.value).trim();
+      const model = modelSelect.value;
+      const question = promptInput.value.trim();
+      if (!apiKey) {
+        settingsPanel.classList.remove("hidden");
+        statusEl.textContent = "Ajoute d'abord ta clé API Gemini.";
+        return;
+      }
+      if (!question) {
+        statusEl.textContent = "Écris une question avant de lancer le débat.";
+        return;
+      }
+
+      runBtn.disabled = true;
+      threadEl.innerHTML = "";
+      consensusEl.textContent = "";
+      consensusCard.classList.add("hidden");
+
+      try {
+        statusEl.textContent = "Tour 1/4 — Agent A (Expert) rédige...";
+        const a1 = await askGemini(
+          apiKey, model,
+          "Tu es l'Agent A (Expert pragmatique). Réponds en français de façon structurée, concise et factuelle.",
+          question
+        );
+        addBubble("a", "AGENT A — EXPERT (TOUR 1)", a1);
+
+        statusEl.textContent = "Tour 2/4 — Agent B (Avocat du diable) critique...";
+        const b1 = await askGemini(
+          apiKey, model,
+          "Tu es l'Agent B (Avocat du diable / vérificateur). Contredis les approximations, signale les angles morts et les limites.",
+          `Question : ${question}\n\nRéponse de l'Agent A :\n${a1}`
+        );
+        addBubble("b", "AGENT B — CRITIQUE", b1);
+
+        statusEl.textContent = "Tour 3/4 — Agent A ajuste sa position...";
+        const a2 = await askGemini(
+          apiKey, model,
+          "Tu es l'Agent A. Réponds aux objections de l'Agent B en gardant ce qui est solide et en corrigeant ce qui est faux.",
+          `Question : ${question}\n\nTa réponse initiale :\n${a1}\n\nCritique de l'Agent B :\n${b1}`
+        );
+        addBubble("a", "AGENT A — RÉPONSE AUX OBJECTIONS", a2);
+
+        statusEl.textContent = "Tour 4/4 — Rédaction du consensus final...";
+        const consensus = await askGemini(
+          apiKey, model,
+          "Produis une synthèse commune courte, honnête et actionnable en français, en précisant les limites ou incertitudes.",
+          `Question : ${question}\n\nA1 : ${a1}\n\nCritique B : ${b1}\n\nA2 : ${a2}`
+        );
+        consensusEl.textContent = consensus;
+        consensusCard.classList.remove("hidden");
+        statusEl.textContent = "Débat terminé.";
+      } catch (err) {
+        addBubble("error", "ERREUR", err.message);
+        statusEl.textContent = "Échec du débat.";
+      } finally {
+        runBtn.disabled = false;
+      }
+    };
+  </script>
+</body>
+</html>
